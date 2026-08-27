@@ -18,8 +18,9 @@ QWEN3_SPEAKERS = [
 class Qwen3Provider(TTSProvider):
     name = "qwen3"
 
-    def __init__(self, device="cuda:0"):
-        self.device = device
+    def __init__(self, device=None):
+        from config import QWEN3_DEVICE, resolve_device
+        self.device = resolve_device(device or QWEN3_DEVICE)
         self._model = None
         self._processor = None
 

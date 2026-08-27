@@ -11,9 +11,11 @@ import uuid
 class ChatterboxProvider(TTSProvider):
     name = "chatterbox"
 
-    def __init__(self, device="cuda:0"):
+    def __init__(self, device=None):
         import torch
         from chatterbox.tts_turbo import ChatterboxTurboTTS
+        from config import CHATTERBOX_DEVICE, resolve_device
+        device = resolve_device(device or CHATTERBOX_DEVICE)
         self.torch = torch
         self.model = ChatterboxTurboTTS.from_pretrained(device=device)
 

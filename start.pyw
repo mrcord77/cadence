@@ -9,8 +9,10 @@ import time
 import webbrowser
 import threading
 
-PORT = 8877
-URL = f"http://127.0.0.1:{PORT}"
+PORT = int(os.environ.get("CADENCE_PORT", "8877"))
+HOST = os.environ.get("CADENCE_HOST", "127.0.0.1")
+BROWSER_HOST = "127.0.0.1" if HOST in {"0.0.0.0", ""} else HOST
+URL = f"http://{BROWSER_HOST}:{PORT}"
 BASE = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -18,7 +20,7 @@ def start_server():
     os.chdir(BASE)
     subprocess.Popen(
         [sys.executable, "-m", "uvicorn", "app:app",
-         "--port", str(PORT), "--host", "127.0.0.1"],
+         "--port", str(PORT), "--host", HOST],
         cwd=BASE,
         creationflags=subprocess.CREATE_NO_WINDOW,
     )

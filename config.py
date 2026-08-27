@@ -3,6 +3,32 @@ import os
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 
+
+def _load_dotenv():
+    """Load KEY=VALUE lines from a local .env into the environment.
+
+    Dependency-free and best-effort: existing environment variables always win,
+    so a new owner can configure Cadence either via .env or real env vars.
+    """
+    path = os.path.join(BASE, ".env")
+    if not os.path.isfile(path):
+        return
+    try:
+        with open(path, encoding="utf-8") as handle:
+            for line in handle:
+                line = line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, value = line.split("=", 1)
+                key, value = key.strip(), value.strip().strip('"').strip("'")
+                if key and key not in os.environ:
+                    os.environ[key] = value
+    except OSError:
+        pass
+
+
+_load_dotenv()
+
 UPLOADS_DIR = os.path.join(BASE, "uploads")
 GENERATED_DIR = os.path.join(BASE, "generated")
 PREVIEWS_DIR = os.path.join(BASE, "previews")
@@ -78,6 +104,36 @@ EFFECTS_PRESETS = {
         "chorus_depth": 0, "chorus_rate": 0,
     },
 }
+
+# ── Server ──
+# Where the app binds. Override to expose on your LAN or a different port.
+HOST = os.environ.get("CADENCE_HOST", "127.0.0.1")
+PORT = int(os.environ.get("CADENCE_PORT", "8877"))
+
+# ── Compute device ──
+# Which device each model runs on. "auto" picks CUDA when available, else CPU,
+# so a fresh machine works with no configuration. Override per engine with a
+# torch device string ("cuda", "cuda:0", "cuda:1", "cpu").
+CHATTERBOX_DEVICE = os.environ.get("CADENCE_CHATTERBOX_DEVICE", "auto")
+WHISPER_DEVICE = os.environ.get("CADENCE_WHISPER_DEVICE", "auto")
+QWEN3_DEVICE = os.environ.get("CADENCE_QWEN3_DEVICE", "auto")
+
+
+def resolve_device(preference: str = "auto") -> str:
+    """Map a device preference to a concrete torch device string.
+
+    "auto" -> "cuda:0" when a CUDA GPU is present, otherwise "cpu". Any other
+    value is passed through unchanged so an owner can pin a specific device.
+    """
+    preference = (preference or "auto").strip().lower()
+    if preference != "auto":
+        return preference
+    try:
+        import torch
+        return "cuda:0" if torch.cuda.is_available() else "cpu"
+    except Exception:
+        return "cpu"
+
 
 # ── Conversation mode (native back-and-forth voice) ──
 # Local LLM "brain" for live conversation. Defaults to a local Ollama server;

@@ -122,6 +122,41 @@ Models download from HuggingFace on first launch:
 | Qwen3-TTS | ~1.2 GB | On first use |
 | Whisper | 40 MB – 3 GB | On first use (varies by size) |
 
+### Configuration
+
+Cadence runs with **zero configuration** — every setting has a sensible
+default and nothing is tied to a particular machine. To customize, copy
+`.env.example` to `.env` and edit it (or set the same names as environment
+variables). Existing environment variables always take precedence.
+
+| Variable | Default | What it does |
+|---|---|---|
+| `CADENCE_HOST` / `CADENCE_PORT` | `127.0.0.1` / `8877` | Where the web app listens (`0.0.0.0` to expose on your LAN) |
+| `CADENCE_CHATTERBOX_DEVICE` | `auto` | Device for the cloning engine: `auto` (GPU if present, else CPU), `cuda`, `cuda:0`, `cuda:1`, `cpu` |
+| `CADENCE_WHISPER_DEVICE` | `auto` | Device for transcription (same options) |
+| `CADENCE_QWEN3_DEVICE` | `auto` | Device for Qwen3-TTS (same options) |
+| `CADENCE_CHATTERBOX_ENABLED` | `true` | Set `false` to skip the cloning model and save VRAM |
+| `CADENCE_OLLAMA_URL` | `http://127.0.0.1:11434` | Local LLM server for **live** conversation |
+| `CADENCE_CONVERSATION_MODEL` | `qwen2.5:7b-instruct-q8_0` | Chat model used for **live** conversation |
+
+`auto` means Cadence detects your hardware at startup — a fresh clone works on
+a CUDA GPU or a CPU-only machine with no changes.
+
+### Conversation (Converse tab)
+
+The **Converse** tab is a two-way spoken conversation, powered entirely by
+Cadence's own hearing (Whisper) and voice (Kokoro/Chatterbox):
+
+- **Live mode** talks freely in a persona you write. It needs a local LLM:
+  install [Ollama](https://ollama.com), then `ollama pull qwen2.5:7b-instruct-q8_0`
+  (or point `CADENCE_OLLAMA_URL` / `CADENCE_CONVERSATION_MODEL` at any
+  OpenAI-style Ollama model). No cloud, no keys.
+- **Scripted mode** plays an authored question flow and needs **no LLM at all**.
+- Choose **push-to-talk** or **hands-free**, and interrupt it any time (barge-in).
+
+If no local model is reachable, live mode reports "model offline" and scripted
+mode keeps working.
+
 ---
 
 ## Create a Desktop Shortcut (Windows)

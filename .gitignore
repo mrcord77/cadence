@@ -33,3 +33,6 @@ build/
 .model-cache/
 .pytest_cache/
 .ruff_cache/
+
+# Local owner config (keep .env.example tracked)
+.env

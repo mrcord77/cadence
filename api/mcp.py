@@ -3,11 +3,12 @@ import os, asyncio, json, traceback
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
-from config import UPLOADS_DIR, GENERATED_DIR, ALL_KOKORO_VOICE_IDS
+from config import UPLOADS_DIR, GENERATED_DIR, ALL_KOKORO_VOICE_IDS, HOST, PORT
 
 router = APIRouter()
 
-MCP_PORT = 8877
+MCP_HOST = "127.0.0.1" if HOST in {"0.0.0.0", ""} else HOST
+MCP_PORT = PORT
 
 
 # ── Plain REST endpoint (non-MCP callers) ──
@@ -180,5 +181,5 @@ async def _generate(request: Request, text: str, profile: str, engine: str = "",
         "duration": duration,
         "engine": engine,
         "voice": profile,
-        "url": f"http://127.0.0.1:{MCP_PORT}{audio_url}",
+        "url": f"http://{MCP_HOST}:{MCP_PORT}{audio_url}",
     }

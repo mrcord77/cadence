@@ -16,8 +16,10 @@ DEFAULT_WHISPER_SIZE = "base"
 
 
 class WhisperProvider:
-    def __init__(self, model_size=None, device="cuda:1"):
+    def __init__(self, model_size=None, device=None):
         from transformers import pipeline as hf_pipeline
+        from config import WHISPER_DEVICE, resolve_device
+        device = resolve_device(device or WHISPER_DEVICE)
         size = model_size or DEFAULT_WHISPER_SIZE
         model_id = WHISPER_MODELS.get(size, WHISPER_MODELS[DEFAULT_WHISPER_SIZE])
         configured = os.getenv("CADENCE_WHISPER_MODEL_PATH", "").strip()
@@ -26,12 +28,14 @@ class WhisperProvider:
         model_source = configured or (bundled if os.path.isfile(
             os.path.join(bundled, "config.json")) else model_id)
         self.model_size = size
+        # float16 only helps on CUDA; CPU inference must stay float32.
+        dtype = torch.float16 if str(device).startswith("cuda") else torch.float32
         print(f"Loading Whisper ({size}) on {device} from {model_source}...")
         self.pipe = hf_pipeline(
             "automatic-speech-recognition",
             model=model_source,
             device=device,
-            torch_dtype=torch.float16,
+            torch_dtype=dtype,
         )
 
     def transcribe(self, wav_path: str, verbatim: bool = False) -> str:

@@ -9,7 +9,7 @@ from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from config import BASE, DIRS, KOKORO_VOICES
+from config import BASE, DIRS, KOKORO_VOICES, CHATTERBOX_DEVICE, resolve_device
 from api import api_router
 
 for d in DIRS:
@@ -27,8 +27,9 @@ async def lifespan(app: FastAPI):
     chatterbox_enabled = os.getenv("CADENCE_CHATTERBOX_ENABLED", "true").lower() in {
         "1", "true"}
     if chatterbox_enabled:
-        print("Loading Chatterbox Turbo on cuda:1...")
-        app.state.chatterbox = ChatterboxProvider(device="cuda:1")
+        device = resolve_device(CHATTERBOX_DEVICE)
+        print(f"Loading Chatterbox Turbo on {device}...")
+        app.state.chatterbox = ChatterboxProvider(device=device)
     else:
         print("Chatterbox disabled for this Cadence profile.")
         app.state.chatterbox = None
@@ -47,8 +48,12 @@ async def lifespan(app: FastAPI):
     yield
     del app.state.chatterbox
     del app.state.kokoro
-    import torch
-    torch.cuda.empty_cache()
+    try:
+        import torch
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()
+    except Exception:
+        pass
 
 
 app = FastAPI(
