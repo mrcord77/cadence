@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="h-full grid grid-cols-1 lg:grid-cols-12 gap-3">
+
+  <!-- LEFT: Settings -->
+  <div class="lg:col-span-3 flex flex-col gap-3 overflow-hidden">
+    <div class="bg-surface-alt rounded-xl border border-gray-700 p-4">
+      <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Voice</h2>
+      {% with selector_id='batch-voice-selector' %}
+      {% include 'components/voice_selector.html' %}
+      {% endwith %}
+      <div class="mt-3">
+        <label class="text-xs text-gray-500">Speed</label>
+        <input type="range" id="batch-speed" min="0.7" max="1.5" step="0.05" value="1.0" class="w-full mt-1">
+        <input type="number" id="batch-speed-num" min="0.7" max="1.5" step="0.05" value="1.0"
+          class="w-full mt-1 bg-surface border border-gray-700 rounded px-2 py-0.5 text-xs text-gray-300 text-center focus:border-brand-500 focus:outline-none">
+      </div>
+    </div>
+
+    <div class="bg-surface-alt rounded-xl border border-gray-700 p-4">
+      <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Mode</h2>
+      <div class="space-y-1.5">
+        <label class="flex items-center gap-2 p-2 rounded-lg bg-surface border border-gray-700 cursor-pointer has-[:checked]:border-brand-500 has-[:checked]:bg-brand-500/5">
+          <input type="radio" name="batch-mode" value="lines" checked class="accent-brand-500">
+          <div><div class="text-sm text-gray-200">Line by Line</div><div class="text-xs text-gray-500">One WAV per line</div></div>
+        </label>
+        <label class="flex items-center gap-2 p-2 rounded-lg bg-surface border border-gray-700 cursor-pointer has-[:checked]:border-brand-500 has-[:checked]:bg-brand-500/5">
+          <input type="radio" name="batch-mode" value="audiobook" class="accent-brand-500">
+          <div><div class="text-sm text-gray-200">Audiobook</div><div class="text-xs text-gray-500">Auto-detect chapters</div></div>
+        </label>
+      </div>
+    </div>
+
+    <div class="bg-surface-alt rounded-xl border border-gray-700 p-4 flex-1">
+      <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Progress</h2>
+      <div id="batch-progress" class="text-sm text-gray-600 text-center py-4">Ready</div>
+      <div id="batch-bar" class="hidden mt-2 h-2 bg-surface rounded-full overflow-hidden">
+        <div id="batch-fill" class="h-full bg-brand-500 transition-all" style="width:0%"></div>
+      </div>
+      <a id="batch-download" class="hidden mt-3 block text-center text-sm bg-brand-600 hover:bg-brand-700 text-white rounded-lg py-2 transition">Download ZIP</a>
+    </div>
+  </div>
+
+  <!-- CENTER+RIGHT: Text Input -->
+  <div class="lg:col-span-9 flex flex-col gap-3 overflow-hidden">
+    <div class="bg-surface-alt rounded-xl border border-gray-700 p-4 flex-1 flex flex-col min-h-0">
+      <div class="flex items-center justify-between mb-2 flex-shrink-0">
+        <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Content</h2>
+        <button onclick="runBatch()" class="bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold rounded-lg px-5 py-1.5 transition">Generate All</button>
+      </div>
+      <textarea id="batch-text" placeholder="Line by line mode: one line = one audio file&#10;&#10;Audiobook mode: paste full text with chapter headings&#10;&#10;Chapter 1: The Beginning&#10;Once upon a time...&#10;&#10;Chapter 2: The Journey&#10;They set out early..."
+        class="flex-1 w-full bg-surface border border-gray-700 rounded-xl px-4 py-3 text-sm text-gray-200 leading-relaxed placeholder-gray-600 focus:border-brand-500 focus:outline-none resize-none overflow-y-auto"></textarea>
+    </div>
+
+    <!-- Results -->
+    <div id="batch-results" class="bg-surface-alt rounded-xl border border-gray-700 p-4 hidden max-h-[200px] overflow-y-auto">
+      <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Generated Files</h2>
+      <div id="batch-file-list" class="space-y-1"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const batchSpeedSlider = document.getElementById('batch-speed');
+const batchSpeedNum = document.getElementById('batch-speed-num');
+batchSpeedSlider.addEventListener('input', () => batchSpeedNum.value = batchSpeedSlider.value);
+batchSpeedNum.addEventListener('input', () => batchSpeedSlider.value = batchSpeedNum.value);
+
+async function runBatch() {
+  const mode = document.querySelector('input[name="batch-mode"]:checked').value;
+  const text = document.getElementById('batch-text').value.trim();
+  if (!text) return alert('Enter text to generate');
+
+  const voice = currentVoice;
+  const speed = parseFloat(batchSpeedSlider.value);
+  const progress = document.getElementById('batch-progress');
+  const bar = document.getElementById('batch-bar');
+  const fill = document.getElementById('batch-fill');
+
+  progress.textContent = 'Generating...';
+  bar.classList.remove('hidden');
+  fill.style.width = '10%';
+
+  try {
+    let url, body;
+    if (mode === 'audiobook') {
+      url = '/api/generate/audiobook';
+      body = { text, voice_name: voice, speed };
+    } else {
+      url = '/api/generate/batch';
+      const lines = text.split('\n').filter(l => l.trim());
+      body = { lines, voice_name: voice, speed };
+    }
+
+    const r = await fetch(url, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(body) });
+    const d = await r.json();
+
+    if (d.error) { progress.textContent = 'Error: ' + d.error; return; }
+
+    fill.style.width = '100%';
+    progress.textContent = `Done — ${d.count} files generated`;
+
+    const fileList = document.getElementById('batch-file-list');
+    const items = d.files || d.chapters || [];
+    fileList.innerHTML = items.map(f =>
+      `<div class="flex items-center justify-between bg-surface rounded px-2 py-1">
+        <span class="text-xs text-gray-300">${f.name || f.title}</span>
+        <span class="text-xs text-gray-500">${f.duration}s</span>
+      </div>`
+    ).join('');
+    document.getElementById('batch-results').classList.remove('hidden');
+
+    const dl = document.getElementById('batch-download');
+    dl.href = d.zip_url;
+    dl.download = '';
+    dl.classList.remove('hidden');
+  } catch(e) {
+    progress.textContent = 'Failed: ' + e.message;
+  }
+}
+</script>
+{% endblock %}

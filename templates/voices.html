@@ -1,0 +1,602 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="h-full grid grid-cols-1 lg:grid-cols-12 gap-3">
+
+  <!-- LEFT: Blender + Preview (fills full height) -->
+  <div class="lg:col-span-3 flex flex-col gap-3 overflow-hidden">
+    <!-- Blender -->
+    <div class="bg-surface-alt rounded-xl border border-gray-700 p-4 flex-shrink-0">
+      <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Voice Blender</h2>
+      <div class="flex gap-2 mb-2">
+        <select id="blend-voice-1" class="flex-1 bg-surface border border-gray-700 rounded-lg px-2 py-1.5 text-xs text-gray-200">
+          {% for group, voices in kokoro_voices.items() %}
+          <optgroup label="{{ group }}">{% for v in voices %}<option value="{{ v }}" {% if v == 'af_heart' %}selected{% endif %}>{{ v }}</option>{% endfor %}</optgroup>
+          {% endfor %}
+        </select>
+        <select id="blend-voice-2" class="flex-1 bg-surface border border-gray-700 rounded-lg px-2 py-1.5 text-xs text-gray-200">
+          {% for group, voices in kokoro_voices.items() %}
+          <optgroup label="{{ group }}">{% for v in voices %}<option value="{{ v }}" {% if v == 'am_adam' %}selected{% endif %}>{{ v }}</option>{% endfor %}</optgroup>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="text-xs text-brand-400 font-mono w-8 text-right" id="blend-pct-1">50%</span>
+        <input type="range" id="blend-ratio" min="0" max="100" value="50" class="flex-1">
+        <span class="text-xs text-cyan-400 font-mono w-8" id="blend-pct-2">50%</span>
+      </div>
+      <div class="flex gap-1.5 mt-1.5">
+        <button onclick="previewBlend()" class="flex-1 bg-surface-raised hover:bg-gray-600 text-gray-300 text-xs rounded-lg py-1 transition">Preview Blend</button>
+        <button id="btn-save-blend" onclick="saveBlend()" class="text-xs text-gray-500 hover:text-brand-400 px-2 py-1 rounded border border-gray-700 hover:border-brand-500 transition hidden">Save</button>
+      </div>
+      <audio id="blend-audio" controls class="w-full h-7 mt-1 audio-orange hidden"></audio>
+      <div id="blend-save-status" class="mt-0.5 text-xs hidden"></div>
+      <p class="text-[10px] text-gray-600 mt-1">Slide and release to auto-regenerate after first preview.</p>
+    </div>
+
+    <!-- Preview Script (fills remaining space) -->
+    <div class="bg-surface-alt rounded-xl border border-gray-700 p-3 flex-1 min-h-0 flex flex-col">
+      <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1 flex-shrink-0">Preview Script</h2>
+      <textarea id="blend-text" placeholder="Type text to preview with blended or selected voice..."
+        class="flex-1 w-full bg-surface border border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-200 placeholder-gray-600 focus:border-brand-500 focus:outline-none resize-none overflow-y-auto">Hello, this is a blended voice preview. You can type anything here and hear how the two voices combine together into something unique.</textarea>
+    </div>
+  </div>
+
+  <!-- CENTER: Voice Lab -->
+  <div class="lg:col-span-5 flex flex-col gap-2 overflow-hidden">
+    <div class="bg-surface-alt rounded-xl border border-gray-700 p-3 flex-1 min-h-0 flex flex-col">
+      <div class="flex items-center justify-between mb-2 flex-shrink-0">
+        <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Voice Lab</h2>
+        <button onclick="resetVoiceLab()" class="text-xs text-gray-500 hover:text-brand-400 px-2 py-0.5 rounded border border-gray-700 hover:border-brand-500 transition">Reset All</button>
+      </div>
+
+      <!-- Player + Visualizer -->
+      <div class="flex gap-3 mb-3 flex-shrink-0">
+        <audio id="voice-lab-audio" controls class="h-8 audio-orange flex-shrink-0" style="width:180px;"></audio>
+        <canvas id="vl-spectrum" class="flex-1 rounded-lg bg-surface" height="40"></canvas>
+      </div>
+
+      <!-- All controls -->
+      <div class="flex-1 overflow-y-auto" style="scrollbar-width:thin;scrollbar-color:#4b5563 #1f2937;">
+        <!-- TONE -->
+        <div class="text-xs text-gray-500 uppercase tracking-wider mb-1">Tone</div>
+        <div class="grid grid-cols-5 gap-3 mb-3">
+          {% for id, label, min, max, step, default in [('vl-bass','Bass','-12','12','1','0'),('vl-mid','Mid','-12','12','1','0'),('vl-treble','Treble','-12','12','1','0'),('vl-warmth','Warmth','-6','6','0.5','0'),('vl-bright','Brightness','-6','6','0.5','0')] %}
+          <div class="text-center">
+            <label class="text-xs text-gray-400 block mb-0.5">{{ label }}</label>
+            <input type="range" id="{{ id }}" min="{{ min }}" max="{{ max }}" step="{{ step }}" value="{{ default }}" class="w-full">
+            <input type="number" id="{{ id }}-num" min="{{ min }}" max="{{ max }}" step="{{ step }}" value="{{ default }}"
+              class="mt-0.5 w-full bg-surface border border-gray-700 rounded px-1 py-0.5 text-xs text-gray-300 text-center focus:border-brand-500 focus:outline-none">
+          </div>
+          {% endfor %}
+        </div>
+
+        <!-- EFFECTS -->
+        <div class="text-xs text-gray-500 uppercase tracking-wider mb-1">Effects</div>
+        <div class="grid grid-cols-4 gap-3 mb-3">
+          {% for id, label, min, max, step, default in [('vl-pitch','Pitch','-12','12','1','0'),('vl-ringmod','Ring Mod','-0','2000','10','0'),('vl-distort','Distortion','0','100','1','0'),('vl-formant','Formant','-12','12','1','0')] %}
+          <div class="text-center">
+            <label class="text-xs text-gray-400 block mb-0.5">{{ label }}</label>
+            <input type="range" id="{{ id }}" min="{{ min }}" max="{{ max }}" step="{{ step }}" value="{{ default }}" class="w-full">
+            <input type="number" id="{{ id }}-num" min="{{ min }}" max="{{ max }}" step="{{ step }}" value="{{ default }}"
+              class="mt-0.5 w-full bg-surface border border-gray-700 rounded px-1 py-0.5 text-xs text-gray-300 text-center focus:border-brand-500 focus:outline-none">
+          </div>
+          {% endfor %}
+        </div>
+
+        <!-- TEXTURE -->
+        <div class="text-xs text-gray-500 uppercase tracking-wider mb-1">Texture</div>
+        <div class="grid grid-cols-4 gap-3 mb-3">
+          {% for id, label, min, max, step, default in [('vl-air','Air','-6','6','0.5','0'),('vl-flanger','Flanger','0','100','1','0'),('vl-bitcrush','Bitcrusher','0','100','1','0'),('vl-tremolo','Tremolo','0','100','1','0')] %}
+          <div class="text-center">
+            <label class="text-xs text-gray-400 block mb-0.5">{{ label }}</label>
+            <input type="range" id="{{ id }}" min="{{ min }}" max="{{ max }}" step="{{ step }}" value="{{ default }}" class="w-full">
+            <input type="number" id="{{ id }}-num" min="{{ min }}" max="{{ max }}" step="{{ step }}" value="{{ default }}"
+              class="mt-0.5 w-full bg-surface border border-gray-700 rounded px-1 py-0.5 text-xs text-gray-300 text-center focus:border-brand-500 focus:outline-none">
+          </div>
+          {% endfor %}
+        </div>
+
+        <!-- FILTER + SPACE -->
+        <div class="text-xs text-gray-500 uppercase tracking-wider mb-1">Filter &amp; Space</div>
+        <div class="grid grid-cols-4 gap-3 mb-3">
+          {% for id, label, min, max, step, default in [('vl-highpass','High Pass','0','5000','50','0'),('vl-lowpass','Low Pass','200','20000','100','20000'),('vl-gate','Noise Gate','0','100','1','0'),('vl-echo','Echo','0','100','1','0')] %}
+          <div class="text-center">
+            <label class="text-xs text-gray-400 block mb-0.5">{{ label }}</label>
+            <input type="range" id="{{ id }}" min="{{ min }}" max="{{ max }}" step="{{ step }}" value="{{ default }}" class="w-full">
+            <input type="number" id="{{ id }}-num" min="{{ min }}" max="{{ max }}" step="{{ step }}" value="{{ default }}"
+              class="mt-0.5 w-full bg-surface border border-gray-700 rounded px-1 py-0.5 text-xs text-gray-300 text-center focus:border-brand-500 focus:outline-none">
+          </div>
+          {% endfor %}
+        </div>
+
+        <!-- DYNAMICS -->
+        <div class="text-xs text-gray-500 uppercase tracking-wider mb-1">Dynamics</div>
+        <div class="grid grid-cols-3 gap-3 mb-3">
+          {% for id, label, min, max, step, default in [('vl-comp','Compression','1','12','1','4'),('vl-volume','Volume','0','3','0.05','1.0'),('vl-pace','Pace','0.5','2.0','0.05','1.0')] %}
+          <div class="text-center">
+            <label class="text-xs text-gray-400 block mb-0.5">{{ label }}</label>
+            <input type="range" id="{{ id }}" min="{{ min }}" max="{{ max }}" step="{{ step }}" value="{{ default }}" class="w-full">
+            <input type="number" id="{{ id }}-num" min="{{ min }}" max="{{ max }}" step="{{ step }}" value="{{ default }}"
+              class="mt-0.5 w-full bg-surface border border-gray-700 rounded px-1 py-0.5 text-xs text-gray-300 text-center focus:border-brand-500 focus:outline-none">
+          </div>
+          {% endfor %}
+        <!-- SAVE LAB PRESET -->
+        <div class="flex items-center gap-2 border-t border-gray-700 pt-2 mt-1">
+          <div id="lab-presets-list" class="flex gap-1 flex-wrap flex-1"></div>
+          <button onclick="saveLabPreset()" class="text-xs text-gray-500 hover:text-brand-400 px-2 py-0.5 rounded border border-dashed border-gray-600 hover:border-brand-500 transition flex-shrink-0">+ Save Preset</button>
+        </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT: Voice Library -->
+  <div class="lg:col-span-4 flex flex-col gap-3 overflow-hidden">
+    <div class="bg-surface-alt rounded-xl border border-gray-700 p-4 flex-1 min-h-0 flex flex-col">
+      <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2 flex-shrink-0">Kokoro Presets</h2>
+      <div class="flex-1 overflow-y-scroll space-y-1 pr-1" style="scrollbar-width:thin;scrollbar-color:#4b5563 #1f2937;">
+        {% for group, voices in kokoro_voices.items() %}
+        <div class="text-xs text-gray-500 uppercase tracking-wider mt-1.5 mb-0.5">{{ group }}</div>
+        {% for v in voices %}
+        <div class="flex items-center justify-between bg-surface rounded-lg px-2.5 py-1 hover:bg-surface-raised transition">
+          <span class="text-sm text-gray-300 cursor-pointer flex-1" onclick="previewInLab('{{ v }}')">{{ v }}</span>
+          <button onclick="previewInLab('{{ v }}')" class="text-xs text-gray-500 hover:text-brand-400 mr-1" title="Preview in Lab">&#9654;</button>
+        </div>
+        {% endfor %}{% endfor %}
+      </div>
+    </div>
+    <div class="bg-surface-alt rounded-xl border border-gray-700 p-4 flex-1 min-h-0 flex flex-col overflow-hidden">
+      <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2 flex-shrink-0">Cloned Voices</h2>
+      <div id="cloned-list" class="flex-1 overflow-y-scroll space-y-1 pr-1" style="scrollbar-width:thin;scrollbar-color:#4b5563 #1f2937;">
+        {% for v in cloned_voices %}
+        <div class="flex items-center justify-between bg-surface rounded-lg px-2.5 py-1" data-voice-id="{{ v.id }}">
+          <span class="text-sm text-gray-300 cursor-pointer flex-1" onclick="previewInLab('{{ v.id }}')">{{ v.name }}</span>
+          <button onclick="previewInLab('{{ v.id }}')" class="text-xs text-gray-500 hover:text-brand-400 mr-1" title="Preview in Lab">&#9654;</button>
+          <button onclick="deleteClonedVoice('{{ v.id }}')" class="text-xs text-red-500/50 hover:text-red-400 ml-1">del</button>
+        </div>
+        {% endfor %}
+        {% if not cloned_voices %}
+        <p class="text-xs text-gray-600 italic">Clone voices on the Studio tab — they'll appear here.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<audio id="preview-audio" class="hidden"></audio>
+
+<script>
+// ── Voice Lab: Full audio chain with advanced effects ──
+let vlAudioCtx = null;
+let vlSource = null;
+let vlBass, vlMid, vlTreble, vlWarmth, vlBright;
+let vlComp, vlGain;
+let vlDistortion, vlRingModOsc, vlRingModGain;
+let vlFormant1, vlFormant2, vlFormant3;
+let vlAir, vlHighPass, vlLowPass;
+let vlFlangerDelay, vlFlangerLFO, vlFlangerGain, vlFlangerFeedback;
+let vlTremoloGain, vlTremoloLFO;
+let vlEchoDelay, vlEchoFeedback, vlEchoGain;
+let vlAnalyser, vlSpectrumAnim;
+
+function ensureVoiceLabChain() {
+  if (vlAudioCtx) return;
+  const el = document.getElementById('voice-lab-audio');
+  el.loop = true;
+  vlAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  vlSource = vlAudioCtx.createMediaElementSource(el);
+
+  // EQ
+  vlBass = vlAudioCtx.createBiquadFilter(); vlBass.type = 'lowshelf'; vlBass.frequency.value = 200;
+  vlMid = vlAudioCtx.createBiquadFilter(); vlMid.type = 'peaking'; vlMid.frequency.value = 1000; vlMid.Q.value = 2.5;
+  vlTreble = vlAudioCtx.createBiquadFilter(); vlTreble.type = 'highshelf'; vlTreble.frequency.value = 3500;
+  vlWarmth = vlAudioCtx.createBiquadFilter(); vlWarmth.type = 'peaking'; vlWarmth.frequency.value = 300; vlWarmth.Q.value = 3.0;
+  vlBright = vlAudioCtx.createBiquadFilter(); vlBright.type = 'peaking'; vlBright.frequency.value = 5500; vlBright.Q.value = 2.5;
+  vlAir = vlAudioCtx.createBiquadFilter(); vlAir.type = 'highshelf'; vlAir.frequency.value = 6000; vlAir.gain.value = 0;
+
+  // Formant filters
+  vlFormant1 = vlAudioCtx.createBiquadFilter(); vlFormant1.type = 'peaking'; vlFormant1.frequency.value = 500; vlFormant1.Q.value = 5; vlFormant1.gain.value = 0;
+  vlFormant2 = vlAudioCtx.createBiquadFilter(); vlFormant2.type = 'peaking'; vlFormant2.frequency.value = 1500; vlFormant2.Q.value = 5; vlFormant2.gain.value = 0;
+  vlFormant3 = vlAudioCtx.createBiquadFilter(); vlFormant3.type = 'peaking'; vlFormant3.frequency.value = 2500; vlFormant3.Q.value = 5; vlFormant3.gain.value = 0;
+
+  // High/Low pass filters
+  vlHighPass = vlAudioCtx.createBiquadFilter(); vlHighPass.type = 'highpass'; vlHighPass.frequency.value = 0; vlHighPass.Q.value = 0.7;
+  vlLowPass = vlAudioCtx.createBiquadFilter(); vlLowPass.type = 'lowpass'; vlLowPass.frequency.value = 20000; vlLowPass.Q.value = 0.7;
+
+  // Distortion
+  vlDistortion = vlAudioCtx.createWaveShaper(); vlDistortion.oversample = '4x'; vlDistortion.curve = makeDistortionCurve(0);
+
+  // Ring modulator
+  vlRingModGain = vlAudioCtx.createGain(); vlRingModGain.gain.value = 1.0;
+  vlRingModOsc = vlAudioCtx.createOscillator(); vlRingModOsc.type = 'sine'; vlRingModOsc.frequency.value = 0;
+  vlRingModOsc.connect(vlRingModGain.gain); vlRingModOsc.start();
+
+  // Flanger (short modulated delay + feedback)
+  vlFlangerDelay = vlAudioCtx.createDelay(0.02);
+  vlFlangerDelay.delayTime.value = 0.005;
+  vlFlangerGain = vlAudioCtx.createGain(); vlFlangerGain.gain.value = 0;
+  vlFlangerFeedback = vlAudioCtx.createGain(); vlFlangerFeedback.gain.value = 0;
+  vlFlangerLFO = vlAudioCtx.createOscillator(); vlFlangerLFO.type = 'sine'; vlFlangerLFO.frequency.value = 0.3;
+  const flangerLFOGain = vlAudioCtx.createGain(); flangerLFOGain.gain.value = 0;
+  vlFlangerLFO.connect(flangerLFOGain); flangerLFOGain.connect(vlFlangerDelay.delayTime);
+  vlFlangerLFO.start();
+  window._flangerLFOGain = flangerLFOGain;
+
+  // Tremolo (LFO modulating volume)
+  vlTremoloGain = vlAudioCtx.createGain(); vlTremoloGain.gain.value = 1.0;
+  vlTremoloLFO = vlAudioCtx.createOscillator(); vlTremoloLFO.type = 'sine'; vlTremoloLFO.frequency.value = 0;
+  const tremoloDepth = vlAudioCtx.createGain(); tremoloDepth.gain.value = 0;
+  vlTremoloLFO.connect(tremoloDepth); tremoloDepth.connect(vlTremoloGain.gain);
+  vlTremoloLFO.start();
+  window._tremoloDepth = tremoloDepth;
+
+  // Echo (delay with feedback)
+  vlEchoDelay = vlAudioCtx.createDelay(1.0);
+  vlEchoDelay.delayTime.value = 0.3;
+  vlEchoFeedback = vlAudioCtx.createGain(); vlEchoFeedback.gain.value = 0;
+  vlEchoGain = vlAudioCtx.createGain(); vlEchoGain.gain.value = 0;
+
+  // Dynamics
+  vlComp = vlAudioCtx.createDynamicsCompressor(); vlComp.threshold.value = -24; vlComp.ratio.value = 4;
+  vlGain = vlAudioCtx.createGain();
+
+  // Analyser
+  vlAnalyser = vlAudioCtx.createAnalyser(); vlAnalyser.fftSize = 256;
+
+  // Chain: source → highpass → EQ → air → formants → lowpass → distortion → ringmod → flanger → tremolo → echo → comp → gain → analyser → out
+  vlSource.connect(vlHighPass);
+  vlHighPass.connect(vlBass); vlBass.connect(vlMid); vlMid.connect(vlTreble);
+  vlTreble.connect(vlWarmth); vlWarmth.connect(vlBright); vlBright.connect(vlAir);
+  vlAir.connect(vlFormant1); vlFormant1.connect(vlFormant2); vlFormant2.connect(vlFormant3);
+  vlFormant3.connect(vlLowPass);
+  vlLowPass.connect(vlDistortion);
+  vlDistortion.connect(vlRingModGain);
+  vlRingModGain.connect(vlFlangerDelay);
+  vlFlangerDelay.connect(vlFlangerGain);
+  vlFlangerDelay.connect(vlFlangerFeedback); vlFlangerFeedback.connect(vlFlangerDelay);
+  vlFlangerGain.connect(vlTremoloGain);
+  vlRingModGain.connect(vlTremoloGain);
+  // Echo: parallel delay path with feedback loop
+  vlTremoloGain.connect(vlEchoDelay);
+  vlEchoDelay.connect(vlEchoFeedback); vlEchoFeedback.connect(vlEchoDelay);
+  vlEchoDelay.connect(vlEchoGain);
+  vlEchoGain.connect(vlComp);
+  vlTremoloGain.connect(vlComp); // dry path
+  vlComp.connect(vlGain);
+  vlGain.connect(vlAnalyser);
+  vlAnalyser.connect(vlAudioCtx.destination);
+
+  startSpectrum();
+}
+
+function makeDistortionCurve(amount) {
+  const n = 256;
+  const curve = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    const x = (i * 2) / n - 1;
+    if (amount === 0) { curve[i] = x; }
+    else {
+      const k = amount * 2;
+      curve[i] = ((3 + k) * x * 20 * (Math.PI / 180)) / (Math.PI + k * Math.abs(x));
+    }
+  }
+  return curve;
+}
+
+function startSpectrum() {
+  const canvas = document.getElementById('vl-spectrum');
+  if (!canvas || !vlAnalyser) return;
+  const ctx = canvas.getContext('2d');
+  const data = new Uint8Array(vlAnalyser.frequencyBinCount);
+
+  function draw() {
+    vlSpectrumAnim = requestAnimationFrame(draw);
+    vlAnalyser.getByteFrequencyData(data);
+    const w = canvas.width = canvas.clientWidth;
+    const h = canvas.height = canvas.clientHeight;
+    ctx.clearRect(0, 0, w, h);
+    const barW = w / data.length;
+    for (let i = 0; i < data.length; i++) {
+      const v = data[i] / 255;
+      const barH = v * h;
+      const hue = 20 + v * 15;
+      ctx.fillStyle = `hsla(${hue}, 90%, 55%, ${0.3 + v * 0.7})`;
+      ctx.fillRect(i * barW, h - barH, barW - 1, barH);
+    }
+  }
+  draw();
+}
+
+const VL_EQ_MULT = 2.5;
+const VL_KNOBS = {
+  'vl-bass': v => { if(vlBass) vlBass.gain.value = parseFloat(v) * VL_EQ_MULT; },
+  'vl-mid': v => { if(vlMid) vlMid.gain.value = parseFloat(v) * VL_EQ_MULT; },
+  'vl-treble': v => { if(vlTreble) vlTreble.gain.value = parseFloat(v) * VL_EQ_MULT; },
+  'vl-warmth': v => { if(vlWarmth) vlWarmth.gain.value = parseFloat(v) * VL_EQ_MULT; },
+  'vl-bright': v => { if(vlBright) vlBright.gain.value = parseFloat(v) * VL_EQ_MULT; },
+  'vl-air': v => { if(vlAir) vlAir.gain.value = parseFloat(v) * 5; },
+  'vl-pitch': v => {
+    const el = document.getElementById('voice-lab-audio');
+    if (!el) return;
+    const semitones = parseFloat(v);
+    if (semitones === 0) { el.playbackRate = 1.0; el.preservesPitch = true; }
+    else { el.preservesPitch = false; el.playbackRate = Math.pow(2, semitones / 12); }
+  },
+  'vl-ringmod': v => {
+    if (!vlRingModOsc) return;
+    const raw = parseFloat(v);
+    const freq = raw <= 0 ? 0 : Math.pow(raw / 2000, 0.6) * 2000;
+    vlRingModOsc.frequency.value = freq;
+  },
+  'vl-distort': v => {
+    if (!vlDistortion) return;
+    const amt = Math.pow(parseFloat(v) / 100, 0.5) * 100;
+    vlDistortion.curve = makeDistortionCurve(amt);
+  },
+  'vl-formant': v => {
+    if (!vlFormant1) return;
+    const shift = parseFloat(v);
+    const mult = Math.pow(2, shift / 12);
+    vlFormant1.frequency.value = 500 * mult;
+    vlFormant2.frequency.value = 1500 * mult;
+    vlFormant3.frequency.value = 2500 * mult;
+    const boost = Math.abs(shift) * 1.5;
+    vlFormant1.gain.value = boost; vlFormant2.gain.value = boost; vlFormant3.gain.value = boost * 0.8;
+  },
+  'vl-flanger': v => {
+    const pct = Math.pow(parseFloat(v) / 100, 0.5);
+    if (vlFlangerGain) vlFlangerGain.gain.value = pct * 1.5;
+    if (vlFlangerFeedback) vlFlangerFeedback.gain.value = pct * 0.75;
+    if (window._flangerLFOGain) window._flangerLFOGain.gain.value = pct * 0.006;
+    if (vlFlangerLFO) vlFlangerLFO.frequency.value = 0.1 + pct * 5;
+  },
+  'vl-bitcrush': v => {
+    if (!vlDistortion) return;
+    const pct = Math.pow(parseFloat(v) / 100, 0.4);
+    if (pct === 0) { vlDistortion.curve = makeDistortionCurve(0); return; }
+    const steps = Math.max(2, Math.floor(128 * (1 - pct * 0.98)));
+    const n = 256;
+    const curve = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const x = (i * 2) / n - 1;
+      curve[i] = Math.round(x * steps) / steps;
+    }
+    vlDistortion.curve = curve;
+  },
+  'vl-tremolo': v => {
+    const pct = Math.pow(parseFloat(v) / 100, 0.5);
+    if (window._tremoloDepth) window._tremoloDepth.gain.value = pct;
+    if (vlTremoloLFO) vlTremoloLFO.frequency.value = pct > 0 ? 1 + pct * 20 : 0;
+  },
+  'vl-highpass': v => {
+    const raw = parseFloat(v);
+    const freq = raw <= 0 ? 0 : Math.pow(raw / 5000, 0.5) * 5000;
+    if(vlHighPass) vlHighPass.frequency.value = freq;
+  },
+  'vl-lowpass': v => {
+    const raw = parseFloat(v);
+    if (raw >= 20000) { if(vlLowPass) vlLowPass.frequency.value = 20000; return; }
+    const pct = raw / 20000;
+    const freq = Math.pow(pct, 2) * 20000;
+    if(vlLowPass) vlLowPass.frequency.value = Math.max(200, freq);
+  },
+  'vl-gate': v => {
+    if (!vlComp) return;
+    const pct = Math.pow(parseFloat(v) / 100, 0.5);
+    if (pct === 0) { vlComp.threshold.value = -24; vlComp.knee.value = 30; vlComp.ratio.value = parseFloat(document.getElementById('vl-comp')?.value || '4'); }
+    else { vlComp.threshold.value = -40 + pct * 38; vlComp.knee.value = 0.5; vlComp.ratio.value = 20; }
+  },
+  'vl-echo': v => {
+    const pct = Math.pow(parseFloat(v) / 100, 0.5);
+    if (vlEchoGain) vlEchoGain.gain.value = pct * 1.2;
+    if (vlEchoFeedback) vlEchoFeedback.gain.value = Math.min(0.85, pct * 0.7);
+    if (vlEchoDelay) vlEchoDelay.delayTime.value = 0.1 + pct * 0.4;
+  },
+  'vl-comp': v => { if(vlComp) vlComp.ratio.value = parseFloat(v); },
+  'vl-volume': v => { if(vlGain) vlGain.gain.value = parseFloat(v); },
+  'vl-pace': v => {
+    const el = document.getElementById('voice-lab-audio');
+    if (!el) return;
+    const pitch = document.getElementById('vl-pitch');
+    if (pitch && parseFloat(pitch.value) !== 0) return;
+    el.playbackRate = parseFloat(v); el.preservesPitch = true;
+  },
+};
+
+Object.keys(VL_KNOBS).forEach(id => {
+  const slider = document.getElementById(id);
+  const num = document.getElementById(id + '-num');
+  if (!slider) return;
+  slider.addEventListener('input', () => { if(num) num.value = slider.value; VL_KNOBS[id](slider.value); });
+  if (num) num.addEventListener('input', () => { slider.value = num.value; VL_KNOBS[id](num.value); });
+});
+
+function resetVoiceLab() {
+  const defaults = {'vl-bass':'0','vl-mid':'0','vl-treble':'0','vl-warmth':'0','vl-bright':'0','vl-air':'0','vl-pitch':'0','vl-ringmod':'0','vl-distort':'0','vl-formant':'0','vl-flanger':'0','vl-bitcrush':'0','vl-tremolo':'0','vl-highpass':'0','vl-lowpass':'20000','vl-gate':'0','vl-echo':'0','vl-comp':'4','vl-volume':'1.0','vl-pace':'1.0'};
+  Object.entries(defaults).forEach(([id, val]) => {
+    const s = document.getElementById(id); const n = document.getElementById(id+'-num');
+    if(s) { s.value = val; VL_KNOBS[id](val); } if(n) n.value = val;
+  });
+  const el = document.getElementById('voice-lab-audio');
+  if(el) { el.playbackRate = 1.0; el.preservesPitch = true; }
+}
+
+// Preview a voice in the lab
+async function previewInLab(name) {
+  const el = document.getElementById('voice-lab-audio');
+  try {
+    const r = await fetch('/api/preview/' + name);
+    const d = await r.json();
+    if (d.error) { alert(d.error); return; }
+    ensureVoiceLabChain();
+    if (vlAudioCtx.state === 'suspended') vlAudioCtx.resume();
+    el.src = d.audio_url + '?t=' + Date.now();
+    el.play();
+  } catch(e) { alert('Preview failed: ' + e.message); }
+}
+
+// ── Blend (real tensor blend, auto-regenerates on slider release) ──
+const blendSlider = document.getElementById('blend-ratio');
+const blendPct1 = document.getElementById('blend-pct-1');
+const blendPct2 = document.getElementById('blend-pct-2');
+let blendGenTimer = null;
+let blendReady = false;
+
+blendSlider.addEventListener('input', () => {
+  const v = parseInt(blendSlider.value);
+  blendPct1.textContent = v + '%';
+  blendPct2.textContent = (100 - v) + '%';
+});
+
+blendSlider.addEventListener('change', () => {
+  if (!blendReady) return;
+  clearTimeout(blendGenTimer);
+  blendGenTimer = setTimeout(() => generateBlend(), 300);
+});
+
+async function generateBlend() {
+  const v1 = document.getElementById('blend-voice-1').value;
+  const v2 = document.getElementById('blend-voice-2').value;
+  const ratio = parseInt(blendSlider.value);
+  const text = document.getElementById('blend-text').value.trim();
+  if (!text) return;
+
+  blendPct1.textContent = '...';
+  blendPct2.textContent = '...';
+
+  try {
+    const r = await fetch('/api/voices/blend', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ voice1: v1, voice2: v2, ratio: ratio, gen_text: text }),
+    });
+    const d = await r.json();
+    if (d.error) return;
+
+    const audio = document.getElementById('blend-audio');
+    audio.src = d.audio_url + '?t=' + Date.now();
+    audio.loop = true;
+    audio.classList.remove('hidden');
+    audio.play();
+    window._lastBlendUrl = d.audio_url;
+
+    blendPct1.textContent = ratio + '%';
+    blendPct2.textContent = (100 - ratio) + '%';
+  } catch(e) {}
+}
+
+async function previewBlend() {
+  const text = document.getElementById('blend-text').value.trim();
+  if (!text) return alert('Enter preview text');
+  const btn = document.querySelector('[onclick="previewBlend()"]');
+  btn.textContent = 'Blending...'; btn.disabled = true;
+  try {
+    await generateBlend();
+    blendReady = true;
+    document.getElementById('btn-save-blend').classList.remove('hidden');
+    window._lastBlendV1 = document.getElementById('blend-voice-1').value;
+    window._lastBlendV2 = document.getElementById('blend-voice-2').value;
+  } catch(e) { alert('Blend failed: ' + e.message); }
+  btn.textContent = 'Preview Blend'; btn.disabled = false;
+}
+
+// ── Save Blend as Voice ──
+async function saveBlend() {
+  const name = prompt('Name this blend:');
+  if (!name || !name.trim()) return;
+  const status = document.getElementById('blend-save-status');
+  const v1 = window._lastBlendV1 || document.getElementById('blend-voice-1').value;
+  const v2 = window._lastBlendV2 || document.getElementById('blend-voice-2').value;
+  const ratio = parseInt(document.getElementById('blend-ratio').value);
+  const text = document.getElementById('blend-text').value.trim();
+  status.textContent = 'Generating final tensor blend...'; status.className = 'mt-1 text-xs text-brand-400'; status.classList.remove('hidden');
+  try {
+    const r = await fetch('/api/voices/blend', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ voice1: v1, voice2: v2, ratio: ratio, gen_text: text || 'blend preview' }),
+    });
+    const d = await r.json();
+    if (d.error) { status.textContent = d.error; status.className = 'mt-1 text-xs text-red-400'; return; }
+    const audioFile = d.audio_url.split('/').pop();
+    await fetch('/api/save-to-library', {
+      method: 'POST', headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({
+        name: name.trim(), ref_file_id: audioFile,
+        audio_url: d.audio_url,
+        tuning: { blend_voice1: v1, blend_voice2: v2, blend_ratio: ratio },
+        post_processing: {},
+      }),
+    });
+    status.textContent = 'Blend saved!'; status.className = 'mt-1 text-xs text-green-400';
+    setTimeout(() => location.reload(), 1500);
+  } catch(e) {
+    status.textContent = 'Save failed'; status.className = 'mt-1 text-xs text-red-400';
+  }
+}
+
+// ── Save / Load Lab Presets ──
+const LAB_PRESET_KEY = 'cadence_lab_presets';
+
+function getLabPresets() {
+  try { return JSON.parse(localStorage.getItem(LAB_PRESET_KEY) || '{}'); } catch { return {}; }
+}
+
+function saveLabPreset() {
+  const name = prompt('Name this lab preset:');
+  if (!name || !name.trim()) return;
+  const params = {};
+  ['vl-bass','vl-mid','vl-treble','vl-warmth','vl-bright','vl-pitch','vl-ringmod','vl-distort','vl-formant','vl-comp','vl-volume','vl-pace'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) params[id] = el.value;
+  });
+  const presets = getLabPresets();
+  presets[name.trim()] = params;
+  localStorage.setItem(LAB_PRESET_KEY, JSON.stringify(presets));
+  renderLabPresets();
+}
+
+function loadLabPreset(name) {
+  const presets = getLabPresets();
+  const p = presets[name];
+  if (!p) return;
+  Object.entries(p).forEach(([id, val]) => {
+    const s = document.getElementById(id);
+    const n = document.getElementById(id + '-num');
+    if (s) { s.value = val; if (VL_KNOBS[id]) VL_KNOBS[id](val); }
+    if (n) n.value = val;
+  });
+}
+
+function deleteLabPreset(name) {
+  const presets = getLabPresets();
+  delete presets[name];
+  localStorage.setItem(LAB_PRESET_KEY, JSON.stringify(presets));
+  renderLabPresets();
+}
+
+function renderLabPresets() {
+  const container = document.getElementById('lab-presets-list');
+  if (!container) return;
+  const presets = getLabPresets();
+  let html = '';
+  for (const name of Object.keys(presets)) {
+    html += '<button class="text-xs px-2 py-0.5 rounded-full bg-surface text-gray-400 border border-gray-600 hover:border-brand-500 hover:text-brand-400 transition" onclick="loadLabPreset(\'' + name.replace(/'/g, "\\'") + '\')">' + name + ' <span onclick="event.stopPropagation();deleteLabPreset(\'' + name.replace(/'/g, "\\'") + '\')" class="ml-1 text-red-500/50 hover:text-red-400 cursor-pointer">&times;</span></button>';
+  }
+  container.innerHTML = html;
+}
+renderLabPresets();
+
+// ── Delete ──
+async function deleteClonedVoice(id) {
+  if (!confirm('Delete this voice?')) return;
+  await fetch('/api/voices/' + id, { method: 'DELETE' });
+  const el = document.querySelector('[data-voice-id="' + id + '"]');
+  if (el) el.remove();
+}
+
+// Voice lab audio play event — ensure chain is connected
+document.getElementById('voice-lab-audio').addEventListener('play', () => {
+  ensureVoiceLabChain();
+  if (vlAudioCtx.state === 'suspended') vlAudioCtx.resume();
+});
+</script>
+{% endblock %}

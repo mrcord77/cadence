@@ -1,0 +1,35 @@
+__pycache__/
+*.pyc
+*.pyo
+
+# User data — never commit
+uploads/
+generated/
+previews/
+projects/
+cloned-voices/
+presets/
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Python env
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+.model-cache/
+
+# Model / tool caches (regenerated at runtime)
+.model-cache/
+.pytest_cache/
+.ruff_cache/

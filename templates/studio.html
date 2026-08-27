@@ -1,0 +1,299 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="h-full flex flex-col gap-1.5">
+  <div class="flex-1 grid grid-cols-1 lg:grid-cols-12 gap-2 min-h-0">
+
+    <!-- LEFT COL: Voice + Reference -->
+    <div class="lg:col-span-3 flex flex-col gap-2 min-h-0 overflow-hidden">
+      <!-- Voice Selector -->
+      <div class="bg-surface-alt rounded-xl border border-gray-700 p-2">
+        <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Voice</h2>
+        <select id="kokoro-voice" class="hidden"><option value="af_heart" selected>af_heart</option></select>
+        {% include 'components/voice_selector.html' %}
+      </div>
+
+      <!-- Reference Audio (for cloning) -->
+      <div id="upload-section" class="bg-surface-alt rounded-xl border border-gray-700 p-2 flex-1 flex flex-col min-h-0 overflow-hidden">
+        <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Reference Audio</h2>
+        <div class="flex gap-1.5 flex-shrink-0">
+          <div id="drop-zone" class="drop-zone flex-1 border-2 border-dashed border-gray-600 rounded-lg p-2 text-center cursor-pointer hover:border-gray-500 transition">
+            <div class="flex items-center justify-center gap-1.5">
+              <svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+              <span class="drop-label text-gray-400 text-xs">Drop audio file</span>
+            </div>
+            <input id="file-input" type="file" accept=".wav,.m4a,.mp3,.ogg" class="hidden">
+          </div>
+          <button id="btn-record" onclick="try{toggleRecording()}catch(e){alert('Error: '+e.message)}" class="flex flex-col items-center justify-center gap-0.5 px-2 rounded-lg border-2 border-gray-600 hover:border-brand-500 transition cursor-pointer">
+            <svg id="mic-icon" class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 1a3 3 0 00-3 3v8a3 3 0 006 0V4a3 3 0 00-3-3z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 10v2a7 7 0 01-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23" stroke-linecap="round" stroke-width="2"/></svg>
+            <span class="text-[10px] text-gray-400">Mic</span>
+          </button>
+          <button id="btn-tab-capture" onclick="try{toggleTabCapture()}catch(e){alert('Error: '+e.message)}" class="flex flex-col items-center justify-center gap-0.5 px-2 rounded-lg border-2 border-gray-600 hover:border-brand-500 transition cursor-pointer">
+            <svg class="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2" ry="2" stroke-width="2"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 21h8"/><path stroke-linecap="round" stroke-width="2" d="M12 17v4"/></svg>
+            <span class="text-[10px] text-gray-400">Tab</span>
+          </button>
+        </div>
+        <div id="upload-status" class="mt-1 hidden flex-shrink-0">
+          <div class="flex items-center justify-between bg-surface rounded px-2 py-0.5">
+            <span id="upload-name" class="text-xs text-gray-300 truncate flex-1"></span>
+            <span id="upload-dur" class="text-xs text-brand-400 font-mono mx-1"></span>
+            <button onclick="clearUpload()" class="text-xs text-gray-500 hover:text-red-400 transition" title="Remove">&times;</button>
+          </div>
+        </div>
+        <div class="flex items-center justify-between mt-1 flex-shrink-0">
+          <div class="flex items-center gap-2">
+            <label class="text-xs text-gray-500">Transcript</label>
+            <select id="whisper-size" class="bg-surface border border-gray-700 rounded px-1 py-0 text-[10px] text-gray-400 focus:border-brand-500 focus:outline-none" title="Whisper model size — larger = more accurate but slower">
+              <option value="tiny">tiny</option>
+              <option value="base" selected>base</option>
+              <option value="small">small</option>
+              <option value="medium">medium</option>
+              <option value="large">large</option>
+              <option value="turbo">turbo</option>
+            </select>
+          </div>
+          <button id="btn-transcribe" disabled class="text-xs text-brand-400 hover:text-brand-300 disabled:opacity-30 disabled:text-gray-500">Transcribe</button>
+        </div>
+        <textarea id="ref-text" placeholder="What is said in the recording..."
+          class="flex-1 w-full mt-1 bg-surface border border-gray-700 rounded-lg px-2 py-1.5 text-xs text-gray-200 placeholder-gray-600 focus:border-brand-500 focus:outline-none resize-none overflow-y-auto min-h-[40px]"></textarea>
+      </div>
+    </div>
+
+    <!-- CENTER COL: Script + Player -->
+    <div class="lg:col-span-6 flex flex-col gap-2 min-h-0 overflow-hidden">
+      <div class="bg-surface-alt rounded-xl border border-gray-700 p-2 flex-1 flex flex-col min-h-0">
+        <div class="flex items-center justify-between mb-1 flex-shrink-0">
+          <div class="flex items-center gap-2">
+            <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Script</h2>
+            <button onclick="clearScript()" class="text-xs text-gray-600 hover:text-gray-400 transition">clear</button>
+          </div>
+          <button id="btn-generate" class="bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold rounded-lg px-4 py-1 transition flex items-center gap-1.5" title="Ctrl+Enter">
+            <span class="btn-label">Generate</span>
+            <span class="text-white/40 text-[10px]">Ctrl+&#9166;</span>
+            <div id="gen-spinner" class="spinner hidden"></div>
+          </button>
+        </div>
+        <div id="pack-tags-row" class="flex items-center gap-1 mb-1 flex-shrink-0 hidden">
+          <div id="pack-tags" class="flex flex-wrap gap-1 flex-1"></div>
+          <button onclick="clearPackTags()" class="text-xs text-gray-600 hover:text-gray-400 transition flex-shrink-0" title="Clear pack tags">clear packs</button>
+        </div>
+        <textarea id="gen-text" placeholder="Type your script here...&#10;&#10;Multi-voice: [af_heart] Hello! [am_adam] Hi there!&#10;Emotions: [laugh] Ha! [sigh] Well...&#10;Per-voice speed: [am_adam speed=1.2] Faster delivery."
+          class="flex-1 w-full bg-surface border border-gray-700 rounded-xl px-4 py-2 text-sm text-gray-200 leading-relaxed placeholder-gray-600 focus:border-brand-500 focus:outline-none resize-none overflow-y-auto"></textarea>
+        <div id="karaoke-display" class="hidden flex-1 bg-surface border border-gray-700 rounded-xl px-4 py-2 overflow-y-auto leading-relaxed text-sm text-gray-500 cursor-pointer select-none" onclick="showEditor()"></div>
+        <!-- Qwen3 delivery instruction field -->
+        <div id="instruct-row" class="mt-1 flex-shrink-0 hidden">
+          <label class="text-xs text-cyan-500 mb-0.5 block">Delivery instruction (Qwen3)</label>
+          <input id="instruct-text" type="text" placeholder="e.g. warm, slow, cinematic — or cheerful and energetic"
+            class="w-full bg-surface border border-cyan-700/50 rounded-lg px-3 py-1.5 text-sm text-gray-200 placeholder-gray-600 focus:border-cyan-500 focus:outline-none">
+        </div>
+      </div>
+
+      <!-- Waveform Player -->
+      <div id="player-section" class="bg-surface-alt rounded-xl border border-gray-700 px-3 py-2 hidden flex-shrink-0">
+        <!-- Waveform display -->
+        <div id="waveform" class="w-full" style="height:60px;"></div>
+        <!-- Transport controls -->
+        <div class="flex items-center gap-2 mt-1">
+          <button id="btn-play-wave" onclick="toggleWavePlay()" class="w-7 h-7 rounded-full bg-brand-600 hover:bg-brand-700 text-white flex items-center justify-center flex-shrink-0 transition">
+            <svg id="wave-play-icon" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><polygon points="7,4 20,12 7,20"/></svg>
+          </button>
+          <span id="wave-time" class="text-xs text-gray-500 font-mono w-20">0:00 / 0:00</span>
+          <!-- Region action buttons (grayed out until region selected) -->
+          <div class="flex-1"></div>
+          <div id="region-actions" class="flex items-center gap-1">
+            <span id="region-label" class="text-xs text-gray-600 hidden">Selected region:</span>
+            <button id="btn-region-edit" onclick="editRegionText()" disabled class="text-xs text-gray-600 px-2 py-0.5 rounded border border-gray-700 transition disabled:opacity-30">Edit Text</button>
+            <button id="btn-region-voice" onclick="changeRegionVoice()" disabled class="text-xs text-gray-600 px-2 py-0.5 rounded border border-gray-700 transition disabled:opacity-30">Change Voice</button>
+            <button id="btn-region-retry" onclick="retryRegion()" disabled class="text-xs text-gray-600 px-2 py-0.5 rounded border border-gray-700 transition disabled:opacity-30">Try Again</button>
+          </div>
+          <div class="w-px h-4 bg-gray-700"></div>
+          <button onclick="downloadAudio('wav')" class="text-xs text-gray-500 hover:text-brand-400 px-2 py-0.5 rounded border border-gray-700 hover:border-brand-500 transition">WAV</button>
+          <button onclick="downloadAudio('mp3')" class="text-xs text-gray-500 hover:text-brand-400 px-2 py-0.5 rounded border border-gray-700 hover:border-brand-500 transition">MP3</button>
+        </div>
+        <!-- Hidden audio element for Web Audio chain -->
+        <audio id="audio-el" class="hidden"></audio>
+      </div>
+
+      <!-- Region edit panel (appears when editing a selected region) -->
+      <div id="region-edit-panel" class="bg-surface-alt rounded-xl border border-brand-500/30 px-3 py-2 hidden flex-shrink-0">
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-xs text-brand-400 font-semibold">Editing selected region</span>
+          <button onclick="closeRegionEdit()" class="text-xs text-gray-500 hover:text-gray-300">close</button>
+        </div>
+        <textarea id="region-text" rows="2" class="w-full bg-surface border border-gray-700 rounded-lg px-3 py-1.5 text-sm text-gray-200 focus:border-brand-500 focus:outline-none resize-none"></textarea>
+        <div class="flex gap-2 mt-1">
+          <select id="region-voice-select" class="flex-1 bg-surface border border-gray-700 rounded-lg px-2 py-1 text-xs text-gray-200">
+            <option value="">Same voice</option>
+          </select>
+          <button onclick="applyRegionEdit()" class="text-xs bg-brand-600 hover:bg-brand-700 text-white rounded-lg px-4 py-1 transition">Regenerate Section</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT COL -->
+    <div class="lg:col-span-3 flex flex-col gap-1.5 min-h-0 overflow-y-auto pr-0.5" style="scrollbar-width:thin;scrollbar-color:#4b5563 transparent;">
+      <!-- Insert Voice Tag -->
+      <div class="bg-surface-alt rounded-xl border border-gray-700 p-2 flex-shrink-0">
+        <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">Insert Voice Tag</h2>
+        <div class="flex gap-2">
+          <select id="tag-voice-select" class="flex-1 bg-surface border border-gray-700 rounded-lg px-2 py-1.5 text-xs text-gray-200">
+            {% for group, voices in kokoro_voices.items() %}
+            <optgroup label="{{ group }}">{% for v in voices %}<option value="{{ v }}">{{ v }}</option>{% endfor %}</optgroup>
+            {% endfor %}
+            {% if cloned_voices %}
+            <optgroup label="Cloned">{% for v in cloned_voices %}<option value="{{ v.id }}">{{ v.name }}</option>{% endfor %}</optgroup>
+            {% endif %}
+          </select>
+          <button onclick="insertVoiceTag(document.getElementById('tag-voice-select').value)" class="text-xs bg-brand-600 hover:bg-brand-700 text-white rounded-lg px-3 py-1.5 transition">Insert</button>
+        </div>
+      </div>
+
+      <!-- Save Voice -->
+      <div class="bg-surface-alt rounded-xl border border-gray-700 p-2 flex-shrink-0">
+        <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-1">Save Voice</h2>
+        <div class="flex gap-2">
+          <input id="save-name" type="text" placeholder="Name this voice..."
+            class="flex-1 bg-surface border border-gray-700 rounded-lg px-2 py-1 text-sm text-gray-200 placeholder-gray-600 focus:border-brand-500 focus:outline-none">
+          <button id="btn-save" disabled class="bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold rounded-lg px-3 py-1 transition disabled:opacity-40">Save</button>
+        </div>
+        <div id="save-status" class="mt-1 text-xs hidden"></div>
+      </div>
+
+      <!-- Cloned Voices (fills remaining space) -->
+      <div class="bg-surface-alt rounded-xl border border-gray-700 p-3 flex-1 min-h-0 flex flex-col overflow-hidden">
+        <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2 flex-shrink-0">Cloned Voices</h2>
+        <div id="cloned-list" class="flex-1 overflow-y-scroll space-y-1 pr-1" style="scrollbar-width:thin;scrollbar-color:#4b5563 #1f2937;">
+          {% for v in cloned_voices %}
+          <div class="flex items-center justify-between bg-surface rounded-lg px-2.5 py-1" data-voice-id="{{ v.id }}">
+            <span class="text-sm text-gray-300 cursor-pointer flex-1" onclick="useClonedVoice('{{ v.id }}')">{{ v.name }}</span>
+            {% if v.similarity_score %}<span class="text-xs font-mono px-1 rounded mr-1" style="background:{% if v.similarity_score > 70 %}#22c55e22{% else %}#f9731622{% endif %};color:{% if v.similarity_score > 70 %}#22c55e{% else %}#fb923c{% endif %}">{{ v.similarity_score|round|int }}%</span>{% endif %}
+            <button onclick="deleteVoice('{{ v.id }}')" class="text-xs text-red-500/50 hover:text-red-400 ml-2">del</button>
+          </div>
+          {% endfor %}
+          <div class="bg-surface/50 rounded-lg px-2.5 py-1 border border-dashed border-gray-700"><span class="text-sm text-gray-700">—</span></div>
+          <div class="bg-surface/50 rounded-lg px-2.5 py-1 border border-dashed border-gray-700"><span class="text-sm text-gray-700">—</span></div>
+          <div class="bg-surface/50 rounded-lg px-2.5 py-1 border border-dashed border-gray-700"><span class="text-sm text-gray-700">—</span></div>
+          <div class="bg-surface/50 rounded-lg px-2.5 py-1 border border-dashed border-gray-700"><span class="text-sm text-gray-700">—</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- AUDIO CONTROLS -->
+  <div class="bg-surface-alt rounded-xl border border-gray-700 p-2 flex-shrink-0">
+    <div class="flex items-center justify-between mb-1">
+      <div class="flex items-center gap-3">
+        <h2 class="text-xs font-semibold text-gray-400 uppercase tracking-wider">Audio Controls</h2>
+        <div id="voice-tabs" class="flex gap-1"></div>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <label class="text-xs text-gray-500">Pace</label>
+        <input type="range" id="s-pace-live" min="0.7" max="1.5" step="0.05" value="1.0" class="w-24">
+        <input type="number" id="s-pace-live-num" min="0.7" max="1.5" step="0.05" value="1.0"
+          class="w-12 bg-surface border border-gray-700 rounded px-1 py-0.5 text-xs text-brand-400 text-center font-mono focus:border-brand-500 focus:outline-none">
+      </div>
+      <button onclick="resetKnobs()" class="text-xs text-gray-500 hover:text-brand-400 transition px-2 py-0.5 rounded border border-gray-700 hover:border-brand-500">Reset</button>
+    </div>
+    <!-- Custom presets -->
+    <div class="flex items-center gap-2 mb-2">
+      <div id="preset-chips" class="flex gap-1 flex-wrap"></div>
+      <button onclick="saveCurrentAsPreset()" class="text-xs text-gray-500 hover:text-brand-400 px-1.5 py-0.5 rounded border border-dashed border-gray-600 hover:border-brand-500 transition ml-auto">+ Save Preset</button>
+    </div>
+    <div class="grid grid-cols-8 gap-3">
+      {% for id, label, min, max, step, default in [
+        ('s-bass','Bass','-12','12','1','0'),
+        ('s-mid','Mid','-12','12','1','0'),
+        ('s-treble','Treble','-12','12','1','0'),
+        ('s-warmth','Warmth','-6','6','0.5','0'),
+        ('s-bright','Air','-6','6','0.5','0'),
+        ('s-comp','Compression','1','12','1','4'),
+        ('s-volume','Volume','0','2','0.05','1.0'),
+        ('s-pace','Gen Pace','0.6','1.6','0.05','1.0'),
+      ] %}
+      <div class="text-center">
+        <label class="text-xs text-gray-500 block mb-0.5">{{ label }}</label>
+        <input type="range" id="{{ id }}" min="{{ min }}" max="{{ max }}" step="{{ step }}" value="{{ default }}" class="w-full">
+        <input type="number" id="{{ id }}-num" min="{{ min }}" max="{{ max }}" step="{{ step }}" value="{{ default }}"
+          class="mt-1 w-full bg-surface border border-gray-700 rounded px-1 py-0.5 text-xs text-gray-300 text-center focus:border-brand-500 focus:outline-none">
+      </div>
+      {% endfor %}
+    </div>
+    <div class="flex items-center gap-4 mt-2">
+      <label class="flex items-center gap-1.5 text-xs text-gray-500 cursor-pointer">
+        <input type="checkbox" id="c-silence" class="accent-brand-500"> Remove silence
+      </label>
+      <div class="flex items-center gap-2 ml-auto text-xs text-gray-600">
+        <span>Exaggeration</span>
+        <input type="number" id="s-exag-num" min="0" max="1.0" step="0.1" value="0.5" class="w-14 bg-surface border border-gray-700 rounded px-1 py-0.5 text-xs text-gray-300 text-center focus:border-brand-500 focus:outline-none">
+        <span>CFG</span>
+        <input type="number" id="s-cfg-num" min="0" max="1.0" step="0.1" value="0.5" class="w-14 bg-surface border border-gray-700 rounded px-1 py-0.5 text-xs text-gray-300 text-center focus:border-brand-500 focus:outline-none">
+        <span>Temp</span>
+        <input type="number" id="s-temp-num" min="0.1" max="1.5" step="0.1" value="0.8" class="w-14 bg-surface border border-gray-700 rounded px-1 py-0.5 text-xs text-gray-300 text-center focus:border-brand-500 focus:outline-none">
+      </div>
+    </div>
+  </div>
+</div>
+<audio id="preview-audio" class="hidden"></audio>
+<script type="module" src="/static/waveform.js?v=2"></script>
+<script>
+// ── Load pack tags ──
+async function loadPackTags() {
+  try {
+    const r = await fetch('/api/packs');
+    const d = await r.json();
+    const container = document.getElementById('pack-tags');
+    if (!d.packs || !d.packs.length) { container.innerHTML = ''; return; }
+
+    let html = '';
+    for (const pack of d.packs) {
+      html += `<span class="text-xs text-gray-600 mr-1">${pack.name}:</span>`;
+      for (const ch of pack.characters) {
+        html += `<button onclick="insertVoiceTag('${ch.voice}')" class="text-xs bg-surface hover:bg-surface-raised border border-gray-700 rounded-full px-2 py-0.5 text-brand-400 transition">${ch.voice}</button>`;
+      }
+      html += `<span class="mx-1"></span>`;
+    }
+    container.innerHTML = html;
+    document.getElementById('pack-tags-row').classList.remove('hidden');
+  } catch(e) {}
+}
+
+function clearPackTags() {
+  document.getElementById('pack-tags').innerHTML = '';
+  document.getElementById('pack-tags-row').classList.add('hidden');
+}
+
+// Check if we came from "Use in Studio"
+const pendingScript = localStorage.getItem('loadScript');
+if (pendingScript) {
+  localStorage.removeItem('loadScript');
+  document.addEventListener('DOMContentLoaded', () => {
+    const ta = document.getElementById('gen-text');
+    if (ta) ta.value = pendingScript;
+  });
+}
+
+loadPackTags();
+</script>
+<!-- Recording Modal -->
+<div id="rec-modal" class="fixed inset-0 z-50 items-center justify-center" style="display:none; background:rgba(0,0,0,0.7); backdrop-filter:blur(4px);">
+  <div class="rec-modal-inner rounded-2xl p-8 w-[420px] text-center shadow-2xl" style="background:#f97316; border:2px solid #fb923c;">
+    <h3 class="text-lg font-bold text-white mb-1">Voice Recorder</h3>
+    <p class="rec-modal-desc text-sm mb-5 text-white/60">Record a voice sample for cloning</p>
+    <div class="relative mx-auto mb-5" style="width:220px;height:220px;">
+      <canvas id="rec-canvas" width="220" height="220" class="absolute inset-0"></canvas>
+      <div class="absolute rounded-full" style="width:60px;height:60px;top:80px;left:80px;background:rgba(255,255,255,0.15);border:2px solid rgba(255,255,255,0.3);"></div>
+    </div>
+    <div id="rec-modal-timer" class="text-3xl font-mono font-bold text-white mb-5">0:00</div>
+    <div class="flex items-center justify-center gap-4 mb-5">
+      <button id="rm-record" onclick="rmRecord()" class="w-14 h-14 rounded-full flex items-center justify-center transition" style="background:rgba(255,255,255,0.15);border:2px solid rgba(255,255,255,0.4);"><div class="w-5 h-5 rounded-full bg-red-500"></div></button>
+      <button id="rm-stop" onclick="rmStop()" disabled class="w-14 h-14 rounded-full flex items-center justify-center transition disabled:opacity-30" style="background:rgba(255,255,255,0.15);border:2px solid rgba(255,255,255,0.4);"><div class="w-5 h-5 rounded bg-white"></div></button>
+      <button id="rm-play" onclick="rmPlay()" disabled class="w-14 h-14 rounded-full flex items-center justify-center transition disabled:opacity-30" style="background:rgba(255,255,255,0.15);border:2px solid rgba(255,255,255,0.4);"><svg class="w-6 h-6 ml-0.5" fill="white" viewBox="0 0 24 24"><polygon points="6,4 20,12 6,20"/></svg></button>
+      <button id="rm-stop-play" onclick="rmStopPlay()" disabled class="w-10 h-10 rounded-full flex items-center justify-center transition disabled:opacity-30" style="background:rgba(255,255,255,0.15);border:2px solid rgba(255,255,255,0.4);"><div class="w-3.5 h-3.5 rounded-sm bg-white"></div></button>
+    </div>
+    <audio id="rm-audio" class="hidden"></audio>
+    <div class="flex gap-3">
+      <button onclick="rmCancel()" class="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white transition" style="background:rgba(255,255,255,0.15);border:2px solid rgba(255,255,255,0.3);">Cancel</button>
+      <button id="rm-use" onclick="rmUse()" disabled class="flex-1 py-2.5 rounded-xl text-sm font-semibold transition disabled:opacity-30" style="background:white;color:#f97316;border:2px solid white;">Use Recording</button>
+    </div>
+  </div>
+</div>
+{% endblock %}

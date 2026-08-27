@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="h-full overflow-y-auto">
+  <div class="max-w-3xl mx-auto py-6 px-4 space-y-6">
+
+    <div>
+      <h1 class="text-xl font-bold text-brand-400 mb-1">Integrations</h1>
+      <p class="text-sm text-gray-400">Connect other apps on your computer to Cadence. Everything runs locally — no API keys, no accounts, no cloud.</p>
+    </div>
+
+    <!-- API Docs -->
+    <div class="bg-surface-alt rounded-xl border border-gray-700 p-4">
+      <h2 class="text-sm font-semibold text-gray-200 mb-2">REST API</h2>
+      <p class="text-xs text-gray-400 mb-3">Any app on your machine can generate speech, clone voices, and transcribe audio. No keys or rate limits.</p>
+      <div class="flex items-center gap-3 mb-3">
+        <code class="bg-surface rounded px-3 py-1.5 text-sm text-brand-400 font-mono flex-1">http://127.0.0.1:8877/docs</code>
+        <a href="/docs" target="_blank" class="bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold rounded-lg px-4 py-1.5 transition">Open API Docs</a>
+      </div>
+      <div class="text-xs text-gray-500 mb-2">Example — generate speech from the command line:</div>
+      <pre class="bg-surface rounded-lg p-3 text-xs text-gray-300 font-mono overflow-x-auto">curl -X POST http://127.0.0.1:8877/speak \
+  -H "Content-Type: application/json" \
+  -d '{"text": "Hello from Cadence!", "profile": "af_heart"}'</pre>
+    </div>
+
+    <!-- MCP -->
+    <div class="bg-surface-alt rounded-xl border border-gray-700 p-4">
+      <h2 class="text-sm font-semibold text-gray-200 mb-2">MCP (AI Agent Integration)</h2>
+      <p class="text-xs text-gray-400 mb-3">Let AI assistants like Claude Code, Cursor, or Cline generate speech in your voices. Add this to your AI tool's MCP settings:</p>
+      <pre class="bg-surface rounded-lg p-3 text-xs text-gray-300 font-mono overflow-x-auto mb-3">{
+  "mcpServers": {
+    "cadence": {
+      "url": "http://127.0.0.1:8877/mcp"
+    }
+  }
+}</pre>
+      <div class="text-xs text-gray-500 mb-2">Once connected, your AI assistant can use:</div>
+      <div class="space-y-1.5">
+        <div class="flex items-start gap-2">
+          <code class="text-xs text-brand-400 font-mono bg-surface rounded px-1.5 py-0.5 flex-shrink-0">cadence.speak</code>
+          <span class="text-xs text-gray-400">Generate speech in any voice</span>
+        </div>
+        <div class="flex items-start gap-2">
+          <code class="text-xs text-brand-400 font-mono bg-surface rounded px-1.5 py-0.5 flex-shrink-0">cadence.list_voices</code>
+          <span class="text-xs text-gray-400">See all available voices</span>
+        </div>
+        <div class="flex items-start gap-2">
+          <code class="text-xs text-brand-400 font-mono bg-surface rounded px-1.5 py-0.5 flex-shrink-0">cadence.transcribe</code>
+          <span class="text-xs text-gray-400">Transcribe audio with Whisper</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Server Info -->
+    <div class="bg-surface-alt rounded-xl border border-gray-700 p-4">
+      <h2 class="text-sm font-semibold text-gray-200 mb-2">Server Info</h2>
+      <div class="grid grid-cols-2 gap-2 text-xs">
+        <div class="text-gray-500">Base URL</div>
+        <div class="text-gray-300 font-mono">http://127.0.0.1:8877</div>
+        <div class="text-gray-500">API Docs</div>
+        <div class="text-gray-300 font-mono">/docs</div>
+        <div class="text-gray-500">MCP Endpoint</div>
+        <div class="text-gray-300 font-mono">/mcp</div>
+        <div class="text-gray-500">Authentication</div>
+        <div class="text-gray-300">None — local only</div>
+        <div class="text-gray-500">Network</div>
+        <div class="text-gray-300">Localhost only — not exposed to the internet</div>
+      </div>
+    </div>
+
+  </div>
+</div>
+{% endblock %}
