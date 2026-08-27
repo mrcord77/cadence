@@ -39,3 +39,6 @@ build/
 
 # Owner settings written by the dashboard
 settings.json
+
+# Runtime logs
+*.log
