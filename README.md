@@ -125,9 +125,16 @@ Models download from HuggingFace on first launch:
 ### Configuration
 
 Cadence runs with **zero configuration** — every setting has a sensible
-default and nothing is tied to a particular machine. To customize, copy
-`.env.example` to `.env` and edit it (or set the same names as environment
-variables). Existing environment variables always take precedence.
+default and nothing is tied to a particular machine.
+
+**The easy way (no files):** open the **Settings** page from the gear menu in
+the top bar. Point the conversation model at your Ollama server (with a
+one-click **Detect models**), choose GPU/CPU, and Save. Conversation changes
+apply instantly; hardware/port changes prompt you to restart.
+
+**The file way (optional, for automation):** copy `.env.example` to `.env` and
+edit it, or set the same names as environment variables. Precedence is
+**dashboard settings → environment variable → default**.
 
 | Variable | Default | What it does |
 |---|---|---|

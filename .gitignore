@@ -36,3 +36,6 @@ build/
 
 # Local owner config (keep .env.example tracked)
 .env
+
+# Owner settings written by the dashboard
+settings.json

@@ -10,6 +10,7 @@ from .mcp import router as mcp_router
 from .llm import router as llm_router
 from .streaming import router as streaming_router
 from .conversation import router as conversation_router
+from .settings import router as settings_router
 
 api_router = APIRouter()
 api_router.include_router(generation_router)
@@ -23,3 +24,4 @@ api_router.include_router(mcp_router)
 api_router.include_router(llm_router)
 api_router.include_router(streaming_router)
 api_router.include_router(conversation_router)
+api_router.include_router(settings_router)

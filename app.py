@@ -9,7 +9,7 @@ from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from config import BASE, DIRS, KOKORO_VOICES, CHATTERBOX_DEVICE, resolve_device
+from config import BASE, DIRS, KOKORO_VOICES, CHATTERBOX_DEVICE, CHATTERBOX_ENABLED, resolve_device
 from api import api_router
 
 for d in DIRS:
@@ -24,9 +24,7 @@ async def lifespan(app: FastAPI):
     from services.project_service import ProjectService
     from services.job_queue import JobQueue
 
-    chatterbox_enabled = os.getenv("CADENCE_CHATTERBOX_ENABLED", "true").lower() in {
-        "1", "true"}
-    if chatterbox_enabled:
+    if CHATTERBOX_ENABLED:
         device = resolve_device(CHATTERBOX_DEVICE)
         print(f"Loading Chatterbox Turbo on {device}...")
         app.state.chatterbox = ChatterboxProvider(device=device)
@@ -120,6 +118,13 @@ async def conversation_page(request: Request):
 async def integrations_page(request: Request):
     return templates.TemplateResponse("integrations.html", {
         "request": request, "page": "integrations",
+    })
+
+
+@app.get("/settings")
+async def settings_page(request: Request):
+    return templates.TemplateResponse("settings.html", {
+        "request": request, "page": "settings",
     })
 
 

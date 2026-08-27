@@ -29,6 +29,39 @@ def _load_dotenv():
 
 _load_dotenv()
 
+
+# ── Dashboard settings (settings.json, written by the Settings page) ──
+import json
+
+SETTINGS_PATH = os.path.join(BASE, "settings.json")
+_SETTINGS = {}
+
+
+def _load_settings():
+    global _SETTINGS
+    try:
+        with open(SETTINGS_PATH, encoding="utf-8") as handle:
+            data = json.load(handle)
+            _SETTINGS = data if isinstance(data, dict) else {}
+    except (OSError, ValueError):
+        _SETTINGS = {}
+
+
+def setting(key, default=None):
+    """Effective value: dashboard settings.json > environment variable > default."""
+    value = _SETTINGS.get(key)
+    if value not in (None, ""):
+        return value
+    return os.environ.get(key, default)
+
+
+def reload_settings():
+    """Re-read settings.json after the Settings page saves a change."""
+    _load_settings()
+
+
+_load_settings()
+
 UPLOADS_DIR = os.path.join(BASE, "uploads")
 GENERATED_DIR = os.path.join(BASE, "generated")
 PREVIEWS_DIR = os.path.join(BASE, "previews")
@@ -107,16 +140,17 @@ EFFECTS_PRESETS = {
 
 # ── Server ──
 # Where the app binds. Override to expose on your LAN or a different port.
-HOST = os.environ.get("CADENCE_HOST", "127.0.0.1")
-PORT = int(os.environ.get("CADENCE_PORT", "8877"))
+HOST = str(setting("CADENCE_HOST", "127.0.0.1"))
+PORT = int(setting("CADENCE_PORT", "8877"))
 
 # ── Compute device ──
 # Which device each model runs on. "auto" picks CUDA when available, else CPU,
 # so a fresh machine works with no configuration. Override per engine with a
 # torch device string ("cuda", "cuda:0", "cuda:1", "cpu").
-CHATTERBOX_DEVICE = os.environ.get("CADENCE_CHATTERBOX_DEVICE", "auto")
-WHISPER_DEVICE = os.environ.get("CADENCE_WHISPER_DEVICE", "auto")
-QWEN3_DEVICE = os.environ.get("CADENCE_QWEN3_DEVICE", "auto")
+CHATTERBOX_DEVICE = str(setting("CADENCE_CHATTERBOX_DEVICE", "auto"))
+WHISPER_DEVICE = str(setting("CADENCE_WHISPER_DEVICE", "auto"))
+QWEN3_DEVICE = str(setting("CADENCE_QWEN3_DEVICE", "auto"))
+CHATTERBOX_ENABLED = str(setting("CADENCE_CHATTERBOX_ENABLED", "true")).lower() in {"1", "true", "yes", "on"}
 
 
 def resolve_device(preference: str = "auto") -> str:
@@ -138,6 +172,6 @@ def resolve_device(preference: str = "auto") -> str:
 # ── Conversation mode (native back-and-forth voice) ──
 # Local LLM "brain" for live conversation. Defaults to a local Ollama server;
 # override with env vars. No cloud, no keys required.
-OLLAMA_URL = os.environ.get("CADENCE_OLLAMA_URL", "http://127.0.0.1:11434")
-CONVERSATION_MODEL = os.environ.get("CADENCE_CONVERSATION_MODEL", "qwen2.5:7b-instruct-q8_0")
+OLLAMA_URL = str(setting("CADENCE_OLLAMA_URL", "http://127.0.0.1:11434"))
+CONVERSATION_MODEL = str(setting("CADENCE_CONVERSATION_MODEL", "qwen2.5:7b-instruct-q8_0"))
 CONVERSATION_HISTORY_TURNS = 8
