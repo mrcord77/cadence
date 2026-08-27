@@ -78,3 +78,10 @@ EFFECTS_PRESETS = {
         "chorus_depth": 0, "chorus_rate": 0,
     },
 }
+
+# ── Conversation mode (native back-and-forth voice) ──
+# Local LLM "brain" for live conversation. Defaults to a local Ollama server;
+# override with env vars. No cloud, no keys required.
+OLLAMA_URL = os.environ.get("CADENCE_OLLAMA_URL", "http://127.0.0.1:11434")
+CONVERSATION_MODEL = os.environ.get("CADENCE_CONVERSATION_MODEL", "qwen2.5:7b-instruct-q8_0")
+CONVERSATION_HISTORY_TURNS = 8

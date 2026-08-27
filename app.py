@@ -101,6 +101,16 @@ async def projects_page(request: Request):
     })
 
 
+@app.get("/conversation")
+async def conversation_page(request: Request):
+    voice_svc = request.app.state.voice_service
+    return templates.TemplateResponse("conversation.html", {
+        "request": request, "page": "conversation",
+        "kokoro_voices": KOKORO_VOICES,
+        "cloned_voices": voice_svc.list_cloned(),
+    })
+
+
 @app.get("/integrations")
 async def integrations_page(request: Request):
     return templates.TemplateResponse("integrations.html", {
